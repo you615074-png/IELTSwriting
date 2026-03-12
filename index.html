@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>雅思作文智能批改系统</title>
+    <!-- Tailwind CSS (CDN for minimal MVP) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Custom config for Tailwind -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar for textareas */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+        
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-radius: 50%;
+            border-top: 3px solid #ffffff;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            vertical-align: middle;
+            margin-right: 8px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen">
+
+    <!-- Header -->
+    <header class="bg-white shadow-sm border-b border-slate-200 sticky top-0 z-10">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-graduation-cap text-primary-600 text-2xl"></i>
+                <h1 class="text-xl font-bold text-slate-900 tracking-tight">雅思作文智能批改 <span class="text-xs bg-primary-100 text-primary-700 px-2 py-1 rounded-full ml-1 font-semibold uppercase">MVP</span></h1>
+            </div>
+            <a href="https://github.com" target="_blank" class="text-slate-400 hover:text-slate-600 transition-colors">
+                <i class="fa-brands fa-github text-xl"></i>
+            </a>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- Main Grid Layout -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- Left Column: Inputs -->
+            <div class="lg:col-span-5 space-y-6">
+                <!-- Task Prompt Input -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col h-[300px]">
+                    <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+                        <label for="taskPrompt" class="font-semibold text-slate-700 flex items-center gap-2">
+                            <i class="fa-regular fa-file-lines text-slate-400"></i> 雅思写作题目
+                        </label>
+                        <button onclick="loadMockTask()" class="text-xs text-primary-600 hover:text-primary-700 font-medium">加载示例题目</button>
+                    </div>
+                    <textarea id="taskPrompt" class="w-full p-4 flex-grow resize-none focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-500 text-sm leading-relaxed" placeholder="请在此粘贴您的雅思写作题目..."></textarea>
+                </div>
+
+                <!-- Essay Input -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col h-[450px]">
+                    <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+                        <label for="studentEssay" class="font-semibold text-slate-700 flex items-center gap-2">
+                            <i class="fa-solid fa-pen-nib text-slate-400"></i> 学生作文
+                        </label>
+                        <button onclick="loadMockEssay()" class="text-xs text-primary-600 hover:text-primary-700 font-medium">加载示例作文</button>
+                    </div>
+                    <textarea id="studentEssay" class="w-full p-4 flex-grow resize-none focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-500 text-sm leading-relaxed" placeholder="请在此粘贴学生的作文..."></textarea>
+                    
+                    <!-- Word count footer -->
+                    <div class="bg-white px-4 py-2 border-t border-slate-100 flex justify-end text-xs text-slate-500">
+                        <span id="wordCount">0 个字</span>
+                    </div>
+                </div>
+
+                <!-- Action Button -->
+                <button id="gradeBtn" class="w-full py-3.5 px-4 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-medium shadow-md shadow-primary-500/30 transition-all active:scale-[0.98] flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-magnifying-glass-chart"></i>
+                    <span>开始智能批改</span>
+                </button>
+                
+                <!-- Error Alert (Hidden by default) -->
+                <div id="errorAlert" class="hidden bg-red-50 text-red-700 p-4 rounded-xl text-sm border border-red-200 flex items-start gap-3">
+                    <i class="fa-solid fa-circle-exclamation mt-0.5"></i>
+                    <p id="errorText"></p>
+                </div>
+            </div>
+
+            <!-- Right Column: Results -->
+            <div class="lg:col-span-7">
+                <!-- Initial Empty State -->
+                <div id="emptyState" class="h-full bg-white rounded-xl shadow-sm border border-slate-200 border-dashed flex flex-col items-center justify-center p-12 text-center text-slate-500 min-h-[600px]">
+                    <div class="w-20 h-20 bg-slate-50 rounded-full flex items-center justify-center mb-4">
+                        <i class="fa-solid fa-robot text-3xl text-slate-300"></i>
+                    </div>
+                    <h3 class="text-lg font-medium text-slate-700 mb-2">等待批改</h3>
+                    <p class="text-sm max-w-sm">在左侧输入雅思题目和学生作文，然后点击“开始智能批改”按钮，AI 的分析结果将显示在此处。</p>
+                </div>
+
+                <!-- Results Container (Hidden by default) -->
+                <div id="resultsContainer" class="hidden space-y-6">
+                    
+                    <!-- Top Section: Score & General Feedback -->
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden fade-in">
+                        <div class="p-6 md:p-8 flex flex-col md:flex-row gap-8 items-center border-b border-slate-100">
+                            <!-- Overall Band -->
+                            <div class="flex-shrink-0 flex flex-col items-center justify-center w-32 h-32 rounded-full border-4 border-primary-100 bg-white relative">
+                                <span class="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-1">总分</span>
+                                <span id="overallBand" class="text-4xl font-bold text-primary-600 leading-none">0.0</span>
+                                <!-- Decorative ring -->
+                                <svg class="absolute inset-0 w-full h-full text-primary-500" fill="none" viewBox="0 0 100 100">
+                                    <circle class="opacity-20" cx="50" cy="50" r="48" stroke="currentColor" stroke-width="4"></circle>
+                                    <circle id="scoreRing" class="transition-all duration-1000 ease-out" cx="50" cy="50" r="48" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-dasharray="301" stroke-dashoffset="301" transform="rotate(-90 50 50)"></circle>
+                                </svg>
+                            </div>
+
+                            <!-- General Feedback -->
+                            <div class="flex-grow text-center md:text-left">
+                                <h3 class="text-lg font-semibold text-slate-800 mb-2">考官点评</h3>
+                                <p id="generalFeedback" class="text-slate-600 leading-relaxed text-sm"></p>
+                            </div>
+                        </div>
+
+                        <!-- Sub-scores Grid -->
+                        <div class="grid grid-cols-2 md:grid-cols-4 divide-x divide-y md:divide-y-0 divide-slate-100 bg-slate-50">
+                            <div class="p-4 text-center">
+                                <div class="text-xs text-slate-500 mb-1 lg:truncate" title="任务回应情况 (Task Response)">任务回应 (TR)</div>
+                                <div id="scoreTR" class="text-xl font-bold text-slate-700">0.0</div>
+                            </div>
+                            <div class="p-4 text-center">
+                                <div class="text-xs text-slate-500 mb-1 lg:truncate" title="连贯与衔接 (Coherence & Cohesion)">连贯衔接 (CC)</div>
+                                <div id="scoreCC" class="text-xl font-bold text-slate-700">0.0</div>
+                            </div>
+                            <div class="p-4 text-center">
+                                <div class="text-xs text-slate-500 mb-1 lg:truncate" title="词汇丰富程度 (Lexical Resource)">词汇丰富 (LR)</div>
+                                <div id="scoreLR" class="text-xl font-bold text-slate-700">0.0</div>
+                            </div>
+                            <div class="p-4 text-center">
+                                <div class="text-xs text-slate-500 mb-1 lg:truncate" title="语法多样性及准确性 (Grammatical Range)">语法准确 (GRA)</div>
+                                <div id="scoreGRA" class="text-xl font-bold text-slate-700">0.0</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Improvement Advice -->
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden fade-in" style="animation-delay: 0.1s; animation-fill-mode: both;">
+                        <div class="bg-indigo-50 px-5 py-3 border-b border-indigo-100 flex items-center gap-2">
+                            <i class="fa-solid fa-arrow-trend-up text-indigo-600"></i>
+                            <h3 class="font-semibold text-indigo-900">提分建议</h3>
+                        </div>
+                        <div class="p-5">
+                            <ul id="adviceList" class="space-y-3 text-sm text-slate-700 list-disc list-inside marker:text-indigo-400">
+                                <!-- Populated via JS -->
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Corrections List -->
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden fade-in" style="animation-delay: 0.2s; animation-fill-mode: both;">
+                        <div class="bg-rose-50 px-5 py-3 border-b border-rose-100 flex items-center gap-2">
+                            <i class="fa-solid fa-highlighter text-rose-600"></i>
+                            <h3 class="font-semibold text-rose-900">句子纠错</h3>
+                        </div>
+                        <div id="correctionsList" class="divide-y divide-slate-100">
+                            <!-- Populated via JS -->
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- App Logic -->
+    <script src="app.js"></script>
+</body>
+</html>
